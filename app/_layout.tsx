@@ -1,24 +1,62 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+// app/_layout.tsx
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { AuthProvider, useAuth } from '../src/context/AuthContext';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+// Komponen internal untuk menangani logika navigasi
+function RootLayoutNav() {
+  const { user, isLoading } = useAuth(); // Ambil status dari "Penyatu"
+  const router = useRouter();
+  const segments = useSegments();
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    // 1. Tunggu loading selesai
+    if (isLoading) {
+      return; 
+    }
 
+    const inAppGroup = segments[0] === '(tabs)';
+
+    // 2. Logika "Polisi"
+    if (!user && inAppGroup) {
+      // Jika TIDAK login TAPI ada di dalam aplikasi -> lempar ke login
+      router.replace('/login');
+    } else if (user && !inAppGroup) {
+      // Jika SUDAH login TAPI ada di halaman auth (login/register)
+      // -> lempar ke halaman utama (tabs)
+      router.replace('/(tabs)');
+    }
+    
+  }, [user, isLoading, segments]);
+
+  // Tampilkan loading jika status login belum jelas
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
+
+  // Tampilkan navigator setelah loading selesai
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="login" />
+      <Stack.Screen name="register" />
+      <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+    </Stack>
+  );
+}
+
+// Komponen default
+export default function RootLayout() {
+  return (
+    // Membungkus seluruh aplikasi dengan "Penyatu" (AuthProvider)
+    <AuthProvider>
+      <RootLayoutNav />
+    </AuthProvider>
   );
 }
